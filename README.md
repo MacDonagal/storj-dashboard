@@ -19,7 +19,14 @@ Dashboard des revenus des nodes Storj du homelab SpaceCorp : une page HTML stati
 
 Rafraîchissement automatique toutes les 10 minutes.
 
-## Mise à jour depuis le PC
+## Mise à jour sur le serveur (recommandé)
+Le dossier de la stack est un clone du repo :
+```bash
+/opt/stacks/storj-dashboard/tools/update.sh
+```
+`git pull`, remise des droits 755/644, conteneur recréé, test HTTP 200 (logs affichés en cas d'échec). Le `.env` du serveur n'est pas versionné et n'est jamais touché.
+
+## Mise à jour depuis le PC (alternative, sans git sur le serveur)
 ```powershell
 .\tools\deploy.ps1 -Target <user>@192.168.0.150
 ```
