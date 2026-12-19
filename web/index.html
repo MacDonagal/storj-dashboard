@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Storj · Revenus</title>
+<link rel="preconnect" href="https://fonts.bunny.net">
+<link href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600" rel="stylesheet">
+<style>
+  /* Look inspiré de Laravel : fond crème, cartes à filet fin, accent rouille. */
+  :root {
+    color-scheme: light;
+    --bg: #fdfdfc;
+    --surface-1: #ffffff;
+    --border: #e3e3e0;
+    --ring: rgba(26, 26, 0, .16);
+    --grid: #efefec;
+    --text-primary: #1b1b18;
+    --text-secondary: #706f6c;
+    --accent: #e8470f;          /* rouille */
+    --accent-soft: #fff2f2;
+    --btn-bg: #1b1b18;
+    --btn-fg: #ffffff;
+    --series-1: #e8470f;        /* Node 1 : rouille */
+    --series-2: #257de0;        /* Node 2 : bleu */
+    --good: #0aac23;
+    --warning: #fbb315;
+    --critical: #dc3c3d;
+    --track: #efefec;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --bg: #0a0a0a;
+      --surface-1: #161615;
+      --border: #3e3e3a;
+      --ring: rgba(255, 250, 237, .18);
+      --grid: #262624;
+      --text-primary: #ededec;
+      --text-secondary: #a1a09a;
+      --accent: #f25a1d;
+      --accent-soft: #1d0002;
+      --btn-bg: #eeeeec;
+      --btn-fg: #1c1c1a;
+      --series-1: #f25a1d;
+      --series-2: #338ced;
+      --track: #262624;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text-primary);
+    font: 14px/1.5 "Instrument Sans", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  main { max-width: 1180px; margin: 0 auto; padding: 32px 24px 56px; }
+  header { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 28px; }
+  .logo {
+    width: 36px; height: 36px; border-radius: 8px; background: var(--accent); color: #fff;
+    display: grid; place-items: center; font-weight: 600; font-size: 18px;
+  }
+  .titles { display: flex; flex-direction: column; }
+  h1 { font-size: 20px; margin: 0; font-weight: 600; letter-spacing: -.01em; }
+  h2 { font-size: 15px; margin: 0; font-weight: 600; }
+  .muted { color: var(--text-secondary); }
+  .spacer { flex: 1; }
+  button {
+    font: inherit; font-weight: 500; color: var(--text-primary); background: transparent;
+    border: 1px solid var(--border); border-radius: 6px; padding: 6px 14px; cursor: pointer;
+    transition: border-color .15s, background .15s;
+  }
+  button:hover { border-color: var(--text-secondary); }
+  button.primary { background: var(--btn-bg); color: var(--btn-fg); border-color: var(--btn-bg); }
+  button.primary:hover { opacity: .88; }
+  .card {
+    background: var(--surface-1); border-radius: 8px; padding: 20px 22px;
+    box-shadow: inset 0 0 0 1px var(--ring);
+  }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .kpi .label { color: var(--text-secondary); font-size: 13px; }
+  .kpi .value { font-size: 26px; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; margin-top: 6px; }
+  .kpi .sub { color: var(--text-secondary); font-size: 12px; margin-top: 2px; }
+  .kpi.hero { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--ring), inset 3px 0 0 var(--accent); }
+  .chart-card { margin-bottom: 16px; }
+  .chart-head { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+  .legend { display: flex; gap: 14px; font-size: 13px; color: var(--text-secondary); }
+  .legend span::before {
+    content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px;
+    margin-right: 6px; vertical-align: -1px; background: var(--c);
+  }
+  #chart { position: relative; }
+  #chart svg { display: block; width: 100%; }
+  .axis { fill: var(--text-secondary); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .gridline { stroke: var(--grid); stroke-width: 1; }
+  .baseline { stroke: var(--text-secondary); stroke-width: 1; opacity: .5; }
+  .hit { fill: transparent; }
+  .hit:hover { fill: var(--text-primary); fill-opacity: .04; }
+  .dlabel { fill: var(--text-primary); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  #tip {
+    position: absolute; pointer-events: none; display: none; min-width: 170px;
+    background: var(--surface-1); border-radius: 6px; box-shadow: inset 0 0 0 1px var(--ring), 0 6px 20px rgba(0,0,0,.12);
+    padding: 8px 10px; font-size: 12px; z-index: 5;
+  }
+  #tip .row { display: flex; justify-content: space-between; gap: 14px; font-variant-numeric: tabular-nums; }
+  #tip .row i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
+  #tip .total { border-top: 1px solid var(--border); margin-top: 4px; padding-top: 4px; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--text-secondary); font-weight: 500; font-size: 12px; }
+  .table-wrap { max-height: 360px; overflow: auto; }
+  .nodes { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px; }
+  .node-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+  .node-head .swatch { width: 12px; height: 12px; border-radius: 3px; background: var(--c); }
+  .pill { font-size: 12px; font-weight: 500; padding: 1px 9px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--ring); }
+  .pill.good { color: var(--good); }
+  .pill.bad { color: var(--critical); }
+  .pill.warn { color: var(--text-primary); box-shadow: inset 0 0 0 1px var(--warning); }
+  .disk { margin: 6px 0 16px; }
+  .bar { height: 8px; border-radius: 4px; background: var(--track); overflow: hidden; display: flex; gap: 2px; }
+  .bar div { height: 100%; }
+  .meta { display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; font-size: 13px; margin-bottom: 0; }
+  .meta dt { color: var(--text-secondary); }
+  .meta dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+  .error { color: var(--critical); }
+  code { font-family: ui-monospace, "Cascadia Code", monospace; font-size: .92em; }
+  footer { margin-top: 24px; font-size: 12px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="logo" aria-hidden="true">S</div>
+    <div class="titles">
+      <h1>Storj · Revenus</h1>
+      <span class="muted" id="updated">Chargement…</span>
+    </div>
+    <span class="spacer"></span>
+    <button id="refresh" class="primary" type="button">↻ Actualiser</button>
+  </header>
+
+  <section class="kpis" id="kpis"></section>
+
+  <section class="card chart-card">
+    <div class="chart-head">
+      <h2>Gains par mois (brut, avant retenue)</h2>
+      <div class="legend" id="legend"></div>
+      <span class="spacer"></span>
+      <button id="toggle-table" type="button" aria-pressed="false">Tableau</button>
+    </div>
+    <div id="chart"><div id="tip" role="tooltip"></div></div>
+    <div class="table-wrap" id="table" hidden></div>
+  </section>
+
+  <section class="nodes" id="nodes"></section>
+
+  <footer class="muted">
+    Source : API locale de chaque node (<code>/api/sno</code>, <code>/api/heldamount</code>).
+    Mois clos = paystubs des satellites ; mois en cours = estimation du node.
+    Montants en dollars US, payés en jetons STORJ.
+  </footer>
+</main>
+
+<script>
+const NODES = [
+  { id: "node1", name: "Node 1", color: "var(--series-1)" },
+  { id: "node2", name: "Node 2", color: "var(--series-2)" },
+];
+const REFRESH_MS = 10 * 60 * 1000;
+
+// ---------- Formatage ----------
+const nf2 = new Intl.NumberFormat("fr-BE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const nf0 = new Intl.NumberFormat("fr-BE", { maximumFractionDigits: 0 });
+const usd = v => nf2.format(v) + " $";
+const usd0 = v => nf0.format(v) + " $";
+const tb = b => nf2.format(b / 1e12) + " To";
+const ym = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
+const monthLabel = p => {
+  const [y, m] = p.split("-").map(Number);
+  return new Date(y, m - 1, 1).toLocaleDateString("fr-BE", { month: "short", year: "2-digit" });
+};
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+// ---------- Données ----------
+async function getJSON(url) {
+  const r = await fetch(url, { cache: "no-store" });
+  if (!r.ok) throw new Error(url + " → HTTP " + r.status);
+  return r.json();
+}
+
+async function loadNode(node) {
+  const base = "/" + node.id + "/api";
+  try {
+    const [sno, est, held] = await Promise.all([
+      getJSON(base + "/sno/"),
+      getJSON(base + "/sno/estimated-payout"),
+      getJSON(base + "/heldamount/held-history"),
+    ]);
+    // Paystubs : du premier mois du node jusqu'au mois dernier (mois clos).
+    const now = new Date();
+    const prev = ym(new Date(now.getFullYear(), now.getMonth() - 1, 1));
+    const joins = (held || []).map(h => h.joinedAt).filter(Boolean).sort();
+    let stubs = [];
+    if (joins.length) {
+      const start = joins[0].slice(0, 7);
+      if (start <= prev) stubs = await getJSON(`${base}/heldamount/paystubs/${start}/${prev}`) || [];
+    }
+    return { ...node, ok: true, sno, est, held: held || [], stubs };
+  } catch (e) {
+    return { ...node, ok: false, error: e.message };
+  }
+}
+
+// Paystubs en micro-dollars ; estimated-payout en cents.
+const gross = s => (s.owed + s.held) / 1e6;
+
+function byMonth(nodes) {
+  const months = new Map();
+  for (const n of nodes) {
+    if (!n.ok) continue;
+    for (const s of n.stubs) {
+      const m = months.get(s.period) || { period: s.period, values: {}, paid: 0, held: 0 };
+      m.values[n.id] = (m.values[n.id] || 0) + gross(s);
+      m.paid += s.paid / 1e6;
+      m.held += s.held / 1e6;
+      months.set(s.period, m);
+    }
+  }
+  return [...months.values()].sort((a, b) => a.period.localeCompare(b.period));
+}
+
+// ---------- Rendu : KPI ----------
+function renderKpis(nodes, months) {
+  const ok = nodes.filter(n => n.ok);
+  const sum = f => ok.reduce((a, n) => a + f(n), 0);
+  const current = sum(n => n.est.currentMonth.payout) / 100;
+  const forecast = sum(n => n.est.currentMonthExpectations) / 100;
+  const previous = sum(n => n.est.previousMonth.payout) / 100;
+  const paid = sum(n => n.stubs.reduce((a, s) => a + s.paid, 0)) / 1e6;
+  const heldLeft = sum(n => n.held.reduce((a, h) => a + h.totalHeld - h.totalDisposed, 0)) / 1e6;
+  const best = months.reduce((b, m) => {
+    const t = Object.values(m.values).reduce((a, v) => a + v, 0);
+    return t > b.t ? { t, p: m.period } : b;
+  }, { t: 0, p: null });
+  const day = new Date().getDate();
+
+  const HERO = 1;
+  const tiles = [
+    ["Ce mois-ci (à date)", usd(current), `estimation au ${day} du mois`],
+    ["Projection fin de mois", usd(forecast), "selon le rythme actuel"],
+    ["Mois dernier", usd(previous), "estimation du node"],
+    ["Total payé", usd(paid), months.length ? `depuis ${monthLabel(months[0].period)}` : "aucun paystub"],
+    ["Retenue en cours", usd(heldLeft), "held amount non restitué"],
+    ["Meilleur mois", best.p ? usd(best.t) : "—", best.p ? monthLabel(best.p) : ""],
+  ];
+  document.getElementById("kpis").innerHTML = tiles.map(([l, v, s], i) =>
+    `<div class="card kpi${i === HERO ? " hero" : ""}"><div class="label">${l}</div><div class="value">${v}</div><div class="sub">${s}</div></div>`
+  ).join("");
+}
+
+// ---------- Rendu : graphe ----------
+let lastMonths = [], lastNodes = [];
+
+function niceMax(v) {
+  if (v <= 0) return 1;
+  const p = Math.pow(10, Math.floor(Math.log10(v)));
+  for (const k of [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]) if (k * p >= v) return k * p;
+  return 10 * p;
+}
+
+function renderChart(nodes, months) {
+  const box = document.getElementById("chart");
+  const tip = document.getElementById("tip");
+  box.querySelector("svg")?.remove();
+  box.querySelector(".empty")?.remove();
+  const shown = nodes.filter(n => n.ok);
+  document.getElementById("legend").innerHTML = shown.map(n =>
+    `<span style="--c:${n.color}">${esc(n.name)}</span>`).join("");
+  if (!months.length) {
+    box.insertAdjacentHTML("beforeend", `<p class="muted empty">Aucun mois clos pour l'instant.</p>`);
+    return;
+  }
+
+  const W = Math.max(320, box.clientWidth), H = 280;
+  const m = { t: 20, r: 8, b: 26, l: 48 };
+  const iw = W - m.l - m.r, ih = H - m.t - m.b;
+  const totals = months.map(mo => shown.reduce((a, n) => a + (mo.values[n.id] || 0), 0));
+  const ymax = niceMax(Math.max(...totals) * 1.08);
+  const y = v => m.t + ih - (v / ymax) * ih;
+  const step = iw / months.length;
+  const bw = Math.max(4, Math.min(36, step * 0.62));
+  const labelEvery = Math.ceil(46 / step);
+  let s = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Gains mensuels par node">`;
+
+  for (let i = 0; i <= 4; i++) {
+    const v = (ymax / 4) * i, yy = y(v);
+    s += `<line class="${i ? "gridline" : "baseline"}" x1="${m.l}" x2="${W - m.r}" y1="${yy}" y2="${yy}"/>`;
+    s += `<text class="axis" x="${m.l - 6}" y="${yy + 4}" text-anchor="end">${ymax < 10 ? nf2.format(v) : nf0.format(v)} $</text>`;
+  }
+
+  months.forEach((mo, i) => {
+    const cx = m.l + step * i + step / 2, x = cx - bw / 2;
+    let base = 0;
+    const segs = shown.filter(n => (mo.values[n.id] || 0) > 0);
+    segs.forEach((n, k) => {
+      const v = mo.values[n.id];
+      const y0 = y(base), y1 = y(base + v);
+      const gap = k > 0 ? 2 : 0;                 // 2px entre segments empilés
+      const top = y1, bottom = y0 - gap;
+      const h = Math.max(0, bottom - top);
+      if (k === segs.length - 1) {               // segment du haut : coins arrondis 4px
+        const r = Math.min(4, h, bw / 2);
+        s += `<path fill="${n.color}" d="M${x},${bottom} V${top + r} Q${x},${top} ${x + r},${top} H${x + bw - r} Q${x + bw},${top} ${x + bw},${top + r} V${bottom} Z"/>`;
+      } else {
+        s += `<rect fill="${n.color}" x="${x}" y="${top}" width="${bw}" height="${h}"/>`;
+      }
+      base += v;
+    });
+    if (i % labelEvery === 0 || i === months.length - 1) {
+      s += `<text class="axis" x="${cx}" y="${H - 8}" text-anchor="middle">${monthLabel(mo.period)}</text>`;
+    }
+    if (i === months.length - 1) {
+      s += `<text class="dlabel" x="${cx}" y="${y(totals[i]) - 6}" text-anchor="middle">${usd(totals[i])}</text>`;
+    }
+    s += `<rect class="hit" data-i="${i}" x="${m.l + step * i}" y="${m.t}" width="${step}" height="${ih}"/>`;
+  });
+  s += `</svg>`;
+  box.insertAdjacentHTML("afterbegin", s);
+
+  const svg = box.querySelector("svg");
+  svg.addEventListener("mousemove", e => {
+    const t = e.target.closest(".hit");
+    if (!t) { tip.style.display = "none"; return; }
+    const mo = months[+t.dataset.i];
+    const rows = shown.map(n =>
+      `<div class="row"><span><i style="background:${n.color}"></i>${esc(n.name)}</span><span>${usd(mo.values[n.id] || 0)}</span></div>`).join("");
+    tip.innerHTML = `<div><strong>${monthLabel(mo.period)}</strong></div>${rows}
+      <div class="row total"><span>Total brut</span><span>${usd(totals[+t.dataset.i])}</span></div>
+      <div class="row muted"><span>Payé</span><span>${usd(mo.paid)}</span></div>
+      <div class="row muted"><span>Retenu</span><span>${usd(mo.held)}</span></div>`;
+    tip.style.display = "block";
+    const r = box.getBoundingClientRect();
+    let left = e.clientX - r.left + 14;
+    if (left + tip.offsetWidth > r.width) left = e.clientX - r.left - tip.offsetWidth - 14;
+    tip.style.left = left + "px";
+    tip.style.top = Math.max(0, e.clientY - r.top - 20) + "px";
+  });
+  svg.addEventListener("mouseleave", () => { tip.style.display = "none"; });
+}
+
+function renderTable(nodes, months) {
+  const shown = nodes.filter(n => n.ok);
+  const head = `<tr><th>Mois</th>${shown.map(n => `<th>${esc(n.name)}</th>`).join("")}<th>Total brut</th><th>Payé</th><th>Retenu</th></tr>`;
+  const rows = [...months].reverse().map(mo => {
+    const t = shown.reduce((a, n) => a + (mo.values[n.id] || 0), 0);
+    return `<tr><td>${monthLabel(mo.period)}</td>${shown.map(n => `<td>${usd(mo.values[n.id] || 0)}</td>`).join("")}<td>${usd(t)}</td><td>${usd(mo.paid)}</td><td>${usd(mo.held)}</td></tr>`;
+  }).join("");
+  document.getElementById("table").innerHTML = `<table><thead>${head}</thead><tbody>${rows}</tbody></table>`;
+}
+
+// ---------- Rendu : nodes ----------
+function renderNodes(nodes) {
+  document.getElementById("nodes").innerHTML = nodes.map(n => {
+    if (!n.ok) {
+      return `<div class="card"><div class="node-head"><span class="swatch" style="--c:${n.color}"></span><h2>${esc(n.name)}</h2>
+        <span class="pill bad">✕ Injoignable</span></div><p class="error">${esc(n.error)}</p>
+        <p class="muted">Vérifie l'URL dans <code>.env</code> et que le dashboard du node répond.</p></div>`;
+    }
+    const { sno, est } = n, cm = est.currentMonth, d = sno.diskSpace;
+    const pingAge = (Date.now() - new Date(sno.lastPinged)) / 36e5;
+    const online = pingAge < 2;
+    const quicOk = sno.quicStatus === "OK";
+    const pct = v => Math.max(0, Math.min(100, (v / d.allocated) * 100));
+    const used = d.used;
+    const sats = sno.satellites.length;
+    const badSats = sno.satellites.filter(s => s.disqualified || s.suspended).length;
+    const vetted = sno.satellites.filter(s => s.vettedAt).length;
+    const heldRate = cm.heldRate ? cm.heldRate + " %" : "0 %";
+    return `<div class="card">
+      <div class="node-head"><span class="swatch" style="--c:${n.color}"></span><h2>${esc(n.name)}</h2>
+        <span class="pill ${online ? "good" : "bad"}">${online ? "✓ En ligne" : "✕ Hors ligne"}</span>
+        <span class="pill ${quicOk ? "good" : "warn"}">${quicOk ? "✓" : "⚠"} QUIC</span>
+        ${badSats ? `<span class="pill bad">⚠ ${badSats} satellite(s) suspendu(s)/DQ</span>` : ""}
+      </div>
+      <div class="muted" style="font-size:13px">Disque : ${tb(d.used)} / ${tb(d.allocated)} · corbeille ${tb(d.trash)}</div>
+      <div class="disk"><div class="bar" title="Utilisé / corbeille">
+        <div style="width:${pct(used)}%;background:${n.color}"></div>
+        <div style="width:${pct(d.trash)}%;background:var(--text-secondary);opacity:.5"></div>
+      </div></div>
+      <table>
+        <thead><tr><th>Ce mois-ci</th><th>Volume</th><th>Gain</th></tr></thead>
+        <tbody>
+          <tr><td>Stockage</td><td>${nf2.format(cm.diskSpace / 1e12)} To·mois</td><td>${usd(cm.diskSpacePayout / 100)}</td></tr>
+          <tr><td>Egress</td><td>${tb(cm.egressBandwidth)}</td><td>${usd(cm.egressBandwidthPayout / 100)}</td></tr>
+          <tr><td>Repair / audit</td><td>${tb(cm.egressRepairAudit)}</td><td>${usd(cm.egressRepairAuditPayout / 100)}</td></tr>
+          <tr><td><strong>Total</strong></td><td class="muted">retenue ${heldRate}</td><td><strong>${usd(cm.payout / 100)}</strong></td></tr>
+        </tbody>
+      </table>
+      <dl class="meta" style="margin-top:12px">
+        <dt>Projection fin de mois</dt><dd>${usd(est.currentMonthExpectations / 100)}</dd>
+        <dt>Mois dernier</dt><dd>${usd(est.previousMonth.payout / 100)}</dd>
+        <dt>Satellites vettés</dt><dd>${vetted} / ${sats}</dd>
+        <dt>Version</dt><dd>${esc(sno.version)}${sno.upToDate ? "" : " ⚠ pas à jour"}</dd>
+        <dt>Démarré le</dt><dd>${new Date(sno.startedAt).toLocaleString("fr-BE")}</dd>
+      </dl>
+    </div>`;
+  }).join("");
+}
+
+// ---------- Boucle ----------
+async function refresh() {
+  document.getElementById("updated").textContent = "Chargement…";
+  // /config.json (généré par nginx) dit quels nodes sont actifs ; node 1 par défaut si absent.
+  let enabled = ["node1"];
+  try { enabled = (await getJSON("/config.json")).nodes; } catch {}
+  const nodes = await Promise.all(NODES.filter(n => enabled.includes(n.id)).map(loadNode));
+  const months = byMonth(nodes);
+  lastNodes = nodes; lastMonths = months;
+  renderKpis(nodes, months);
+  renderChart(nodes, months);
+  renderTable(nodes, months);
+  renderNodes(nodes);
+  document.getElementById("updated").textContent = "Mis à jour à " + new Date().toLocaleTimeString("fr-BE", { hour: "2-digit", minute: "2-digit" });
+}
+
+document.getElementById("refresh").addEventListener("click", refresh);
+document.getElementById("toggle-table").addEventListener("click", e => {
+  const t = document.getElementById("table"), on = t.hidden;
+  t.hidden = !on;
+  e.currentTarget.setAttribute("aria-pressed", String(on));
+  e.currentTarget.textContent = on ? "Graphe" : "Tableau";
+  document.getElementById("chart").hidden = on;
+});
+let rt;
+window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => renderChart(lastNodes, lastMonths), 150); });
+refresh();
+setInterval(refresh, REFRESH_MS);
+</script>
+</body>
+</html>

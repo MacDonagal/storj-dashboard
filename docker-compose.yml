@@ -1,0 +1,16 @@
+services:
+  storj-dashboard:
+    image: nginx:1.27-alpine
+    container_name: storj-dashboard
+    restart: unless-stopped
+    ports:
+      - "${DASHBOARD_PORT:-8099}:80"
+    environment:
+      # Nodes affichés : ["node1"] tant que le node 2 n'est pas actif, puis ["node1","node2"]
+      ENABLED_NODES: ${ENABLED_NODES:-["node1"]}
+      # URL du dashboard web de chaque node (sans slash final)
+      NODE1_URL: ${NODE1_URL:-http://192.168.0.5:20909}
+      NODE2_URL: ${NODE2_URL:-http://127.0.0.1:1}
+    volumes:
+      - ./nginx/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./web:/usr/share/nginx/html:ro
